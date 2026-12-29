@@ -6,47 +6,189 @@
 <title>คุยกัน 5 นาที</title>
 <style>
 :root{color-scheme:light dark}
+body{background:Canvas;color:CanvasText}
+body[data-theme=night]{color-scheme:dark;background:#0b1026 radial-gradient(#fff8 1px,transparent 1.5px) 0 0/48px 48px;color:#e8eaff}
+body[data-theme=pastel]{color-scheme:light;background:#ffeef5;color:#5b2a44}
+body[data-theme=nature]{color-scheme:light;background:#eaf5e6;color:#1e3d22}
+body[data-theme=retro]{color-scheme:dark;background:#000;color:#3f6;font-family:monospace}
+body[data-theme=newyear]{color-scheme:dark;background:#2a0a0a;color:#ffd978}
+select,input,button{color:inherit;background:transparent}
+option{background:Canvas;color:CanvasText}
+header{align-items:center}
+#theme{font:inherit;font-size:14px;border-radius:8px}
+.reacts{display:block;font-size:13px}
+.status{display:block;font-size:12px;opacity:.7}
+.msg .status.read{color:#22a94a;opacity:1;font-weight:600}
+.reacts button{padding:0 8px;margin-right:4px;border-radius:99px;font-size:13px;opacity:.55}
+.reacts button.on{opacity:1}
+#picker{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px;border-top:1px solid #8884}
+#picker button{font-size:22px;padding:2px 6px;border:0}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:640px;height:100vh;height:100dvh;display:flex;flex-direction:column;font:16px/1.55 system-ui,sans-serif}
 header{padding:12px;border-bottom:1px solid #8884;display:flex;justify-content:space-between;gap:8px}
 #log{flex:1;overflow:auto;padding:12px}
 .msg{margin:0 0 8px;overflow-wrap:anywhere;white-space:pre-wrap}
-form{display:flex;gap:8px;padding:12px;border-top:1px solid #8884}
+form{display:flex;gap:6px;padding:12px;border-top:1px solid #8884}
 input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #8886}
-#name{width:30%}
 #text{flex:1;min-width:0}
+[hidden]{display:none!important}
+#join{flex-direction:column;border:0;margin:auto;width:100%;max-width:340px}
+#typing{min-height:1.6em;padding:0 12px;font-size:14px;opacity:.7}
+#log{overflow-x:hidden}
+#fx{width:5.5em;font:inherit;border-radius:8px}
+.msg span{display:inline-block}
+.bounce span{animation:bounce .6s 3}
+.shake span{animation:shake .15s 8}
+.rainbow span{background:linear-gradient(90deg,#e33,#e90,#2a5,#28d,#a4d,#e33);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rainbow 3s linear infinite}
+.big span{font-size:1.9em;animation:pop .5s}
+.secret span{filter:blur(6px);cursor:pointer;user-select:none}
+.secret span.shown{filter:none;cursor:auto;user-select:auto}
+.drop{position:fixed;pointer-events:none;font-size:24px;animation:fly 1.6s ease-out forwards}
+@keyframes bounce{50%{transform:translateY(-8px)}}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@keyframes rainbow{to{background-position:200%}}
+@keyframes pop{from{transform:scale(.2)}}
+@keyframes fly{from{opacity:1}to{transform:translate(var(--x),var(--y));opacity:0}}
+@media (prefers-reduced-motion:reduce){.msg span{animation:none!important}.drop{display:none}}
 </style>
 </head>
 <body>
-<header><strong>คุยกัน</strong><span id="info">กำลังเชื่อมต่อ…</span></header>
-<div id="log" aria-live="polite"></div>
-<form id="form" autocomplete="off">
+<header><strong>คุยกัน</strong><span id="info"></span>
+<select id="theme" aria-label="ธีมแชท">
+  <option value="">ตามเครื่อง</option><option value="night">🌙 กลางคืน</option><option value="pastel">🌸 พาสเทล</option>
+  <option value="nature">🌿 ธรรมชาติ</option><option value="retro">💾 ย้อนยุค</option><option value="newyear">🎊 ปีใหม่</option>
+</select></header>
+<form id="join" autocomplete="off">
   <input id="name" placeholder="ชื่อเล่น" aria-label="ชื่อเล่น" maxlength="24" required>
+  <input id="code" placeholder="รหัสห้อง (6 ตัวขึ้นไป)" aria-label="รหัสห้อง" minlength="6" maxlength="32" required>
+  <button>เข้าห้อง</button>
+  <small>ใช้รหัสเดียวกันจะเจอกันในห้องเดียวกัน รหัสใหม่คือสร้างห้องใหม่</small>
+</form>
+<div id="log" aria-live="polite" hidden></div>
+<div id="typing" hidden></div>
+<div id="picker" hidden></div>
+<form id="form" autocomplete="off" hidden>
+  <button type="button" id="emoji" aria-label="อิโมจิ">😊</button>
+  <select id="fx" aria-label="เอฟเฟกต์ข้อความ">
+    <option value="">ปกติ</option><option value="bounce">⤴️ เด้ง</option><option value="shake">📳 สั่น</option>
+    <option value="rainbow">🌈 สายรุ้ง</option><option value="big">🔠 ตัวใหญ่</option><option value="secret">🤫 ลับ</option>
+    <option value="fireworks">🎆 พลุ</option><option value="hearts">💖 หัวใจ</option>
+  </select>
   <input id="text" placeholder="ข้อความ" aria-label="ข้อความ" maxlength="500" required>
   <button>ส่ง</button>
 </form>
 <script>
 const $ = id => document.getElementById(id);
-let ws, end = 0, count = 0;
-function add(m) {
+let ws, myId, end = 0, count = 0, me, sentTyping = 0;
+const typers = new Map(); // id -> { name, timer }
+function showTyping() {
+  const names = [...typers.values()].map(t => t.name);
+  $('typing').textContent = names.length ? names.join(', ') + ' กำลังพิมพ์…' : '';
+}
+function stopTyping(id) {
+  clearTimeout(typers.get(id)?.timer);
+  typers.delete(id);
+  showTyping();
+}
+function burst(icons) {
+  for (let i = 0; i < 30; i++) {
+    const s = document.createElement('i');
+    s.className = 'drop';
+    s.textContent = icons[i % icons.length];
+    s.style.left = '50%';
+    s.style.top = '60%';
+    s.style.setProperty('--x', (Math.random() - .5) * 90 + 'vw');
+    s.style.setProperty('--y', -Math.random() * 60 + 'vh');
+    document.body.append(s);
+    setTimeout(() => s.remove(), 1600);
+  }
+}
+function setRead(st, n) {
+  st.textContent = n ? `✓ อ่านแล้ว${n > 1 ? ' ' + n : ''}` : 'ยังไม่อ่าน';
+  st.classList.toggle('read', n > 0);
+}
+const seen = new Set();
+function markRead() {
+  if (document.visibilityState !== 'visible' || ws?.readyState !== 1) return;
+  const mids = [...$('log').children].filter(d => !d.querySelector('.status'))
+    .map(d => Number(d.dataset.mid)).filter(n => !seen.has(n));
+  if (!mids.length) return;
+  mids.forEach(n => seen.add(n));
+  ws.send(JSON.stringify({ type: 'read', mids }));
+}
+document.addEventListener('visibilitychange', markRead);
+const key = Math.random().toString(36).slice(2) + Date.now().toString(36);
+function paint(d, reactions) {
+  for (const btn of d.querySelectorAll('.reacts button')) {
+    const who = reactions[btn.dataset.emoji] || [];
+    btn.textContent = btn.dataset.emoji + (who.length ? ' ' + who.length : '');
+    btn.classList.toggle('on', who.includes(myId));
+  }
+}
+function add(m, live) {
   const d = document.createElement('p');
-  d.className = 'msg';
+  d.className = 'msg ' + (m.fx || '');
   const b = document.createElement('b');
   b.textContent = m.name + ': ';
-  d.append(b, m.text);
+  const t = document.createElement('span');
+  t.textContent = m.text;
+  if (m.fx === 'secret') {
+    t.tabIndex = 0;
+    t.title = 'กดเพื่อดู';
+    t.onclick = t.onkeydown = () => t.classList.add('shown');
+  }
+  d.append(b, t);
+  if (live && m.fx === 'fireworks') burst(['🎆', '✨', '🎇']);
+  if (live && m.fx === 'hearts') burst(['💖', '💕', '❤️']);
+  d.dataset.mid = m.mid;
+  const r = document.createElement('span');
+  r.className = 'reacts';
+  const bar = document.createElement('div');
+  bar.className = 'reacts';
+  for (const emoji of ['❤️', '😂', '👍']) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.emoji = emoji;
+    btn.onclick = () => ws.readyState === 1 && ws.send(JSON.stringify({ type: 'react', mid: m.mid, emoji }));
+    bar.append(btn);
+  }
+  d.append(bar);
+  if (m.id === myId) {
+    const st = document.createElement('div');
+    st.className = 'status';
+    d.append(st);
+    setRead(st, m.reads);
+  }
+  paint(d, m.reactions || {});
   $('log').append(d);
   $('log').scrollTop = $('log').scrollHeight;
 }
 function connect() {
+  $('info').textContent = 'กำลังเชื่อมต่อ…';
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', ...me, key }));
   ws.onmessage = e => {
     const d = JSON.parse(e.data);
-    if (d.type === 'init') { $('log').replaceChildren(); d.messages.forEach(add); end = Date.now() + d.left; }
-    if (d.type === 'msg') add(d.msg);
+    if (d.type === 'init') { myId = d.you; $('log').replaceChildren(); d.messages.forEach(m => add(m)); seen.clear(); markRead(); end = Date.now() + d.left; }
+    if (d.type === 'msg') { stopTyping(d.msg.id); add(d.msg, true); markRead(); }
+    if (d.type === 'typing') {
+      clearTimeout(typers.get(d.id)?.timer);
+      typers.set(d.id, { name: d.name, timer: setTimeout(stopTyping, 3000, d.id) });
+      showTyping();
+    }
+    if (d.type === 'stop') stopTyping(d.id);
+    if (d.type === 'read') {
+      const st = $('log').querySelector(`[data-mid="${d.mid}"] .status`);
+      if (st) setRead(st, d.reads);
+    }
+    if (d.type === 'react') {
+      const el = $('log').querySelector(`[data-mid="${d.mid}"]`);
+      if (el) paint(el, d.reactions);
+    }
     if (d.type === 'clear') { $('log').replaceChildren(); end = Date.now() + d.left; }
     if (d.type === 'online') count = d.count;
   };
-  ws.onclose = () => { end = 0; $('info').textContent = 'หลุดการเชื่อมต่อ กำลังลองใหม่…'; setTimeout(connect, 2000); };
+  ws.onclose = () => { end = 0; [...typers.keys()].forEach(stopTyping); $('info').textContent = 'หลุดการเชื่อมต่อ กำลังลองใหม่…'; setTimeout(connect, 2000); };
 }
 setInterval(() => {
   if (!end) return;
@@ -56,10 +198,43 @@ setInterval(() => {
 $('form').onsubmit = e => {
   e.preventDefault();
   if (ws.readyState !== 1) return;
-  ws.send(JSON.stringify({ name: $('name').value, text: $('text').value }));
+  ws.send(JSON.stringify({ type: 'msg', text: $('text').value, fx: $('fx').value }));
+  $('fx').value = '';
   $('text').value = '';
+  sentTyping = 0;
+  $('picker').hidden = true;
 };
-connect();
+$('text').oninput = () => {
+  if (ws.readyState !== 1 || !$('text').value || Date.now() - sentTyping < 1500) return;
+  sentTyping = Date.now();
+  ws.send(JSON.stringify({ type: 'typing' }));
+};
+for (const e of ['😀','😂','🥰','😎','😭','😡','🤔','😴','👍','👏','🙏','💪','❤️','🔥','🎉','✨']) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = e;
+  b.onclick = () => {
+    const t = $('text');
+    t.setRangeText(e, t.selectionStart, t.selectionEnd, 'end');
+    t.focus();
+  };
+  $('picker').append(b);
+}
+$('emoji').onclick = () => { $('picker').hidden = !$('picker').hidden; };
+function setTheme(v) { document.body.dataset.theme = v; $('theme').value = v; }
+try { setTheme(localStorage.getItem('theme') || ''); } catch {}
+$('theme').onchange = () => {
+  setTheme($('theme').value);
+  try { localStorage.setItem('theme', $('theme').value); } catch {}
+};
+$('join').onsubmit = e => {
+  e.preventDefault();
+  me = { name: $('name').value.trim(), code: $('code').value.trim() };
+  if (!me.name || me.code.length < 6) return;
+  $('join').hidden = true;
+  for (const id of ['log', 'typing', 'form']) $(id).hidden = false;
+  connect();
+};
 </script>
 </body>
 </html>
