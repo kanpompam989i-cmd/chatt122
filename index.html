@@ -60,7 +60,7 @@ input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #8
 </select></header>
 <form id="join" autocomplete="off">
   <input id="name" placeholder="ชื่อเล่น" aria-label="ชื่อเล่น" maxlength="24" required>
-  <input id="code" placeholder="รหัสห้อง (ตัวเลข 6–12 หลัก)" aria-label="รหัสห้อง" inputmode="numeric" pattern="[0-9]{6,12}" title="ตัวเลข 6–12 หลัก" maxlength="12" required>
+  <input id="code" placeholder="รหัสห้อง (ตัวเลข 4 หลัก)" aria-label="รหัสห้อง" inputmode="numeric" pattern="[0-9]{4}" title="ตัวเลข 4 หลัก" maxlength="4" required>
   <button>เข้าห้อง</button>
   <small>ใช้รหัสเดียวกันจะเจอกันในห้องเดียวกัน รหัสใหม่คือสร้างห้องใหม่</small>
 </form>
@@ -230,7 +230,7 @@ $('theme').onchange = () => {
 $('join').onsubmit = e => {
   e.preventDefault();
   me = { name: $('name').value.trim(), code: $('code').value.trim() };
-  if (!me.name || !/^[0-9]{6,12}$/.test(me.code)) return;
+  if (!me.name || !/^[0-9]{4}$/.test(me.code)) return;
   $('join').hidden = true;
   for (const id of ['log', 'typing', 'form']) $(id).hidden = false;
   connect();

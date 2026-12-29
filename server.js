@@ -38,7 +38,7 @@ wss.on('connection', ws => {
     if (m?.type === 'join' && !room) {
       const c = String(m.code ?? '').trim();
       const n = String(m.name ?? '').trim().slice(0, 24);
-      if (!n || !/^[0-9]{6,12}$/.test(c)) return; // รหัสห้องเป็นตัวเลขเท่านั้น
+      if (!n || !/^[0-9]{4}$/.test(c)) return; // รหัสห้องเป็นตัวเลขเท่านั้น
       name = n; code = c;
       room = rooms.get(code);
       if (!room) rooms.set(code, room = { clients: new Set(), messages: [], ids: new Map() });
