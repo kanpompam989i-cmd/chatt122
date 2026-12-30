@@ -5,6 +5,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 const PERIOD = Number(process.env.PERIOD_MS) || 5 * 60 * 1000;
 const EFFECTS = ['bounce', 'shake', 'rainbow', 'big', 'secret', 'fireworks', 'hearts'];
+const AVATARS = ['🐱', '🐶', '🐰', '🐻', '🐼', '🦊', '🐸', '🐧'];
 const PORT = process.env.PORT || 3000;
 const page = fs.readFileSync(path.join(__dirname, 'index.html'));
 
@@ -28,7 +29,7 @@ const broadcast = (room, data, except) => { for (const c of room.clients) if (c 
 const online = room => broadcast(room, { type: 'online', count: room.clients.size });
 
 wss.on('connection', ws => {
-  let room, code, name, last = 0, lastTyping = 0;
+  let room, code, name, avatar, last = 0, lastTyping = 0;
   let id;
   ws.on('error', () => {});
   ws.on('message', raw => {
@@ -40,6 +41,7 @@ wss.on('connection', ws => {
       const n = String(m.name ?? '').trim().slice(0, 24);
       if (!n || !/^[0-9]{4}$/.test(c)) return; // รหัสห้องเป็นตัวเลขเท่านั้น
       name = n; code = c;
+      avatar = AVATARS.includes(m.avatar) ? m.avatar : '';
       room = rooms.get(code);
       if (!room) rooms.set(code, room = { clients: new Set(), messages: [], ids: new Map() });
       // key เป็นความลับของแต่ละเครื่อง ใช้จำว่าเป็นคนเดิมเมื่อต่อใหม่ ไม่ส่งให้คนอื่น
@@ -48,6 +50,7 @@ wss.on('connection', ws => {
       id = room.ids.get(key);
       room.clients.add(ws);
       send(ws, { type: 'init', you: id, messages: room.messages, left: nextClear() - now });
+      broadcast(room, { type: 'notice', text: `${name} เข้าห้องแล้ว` }, ws);
       online(room);
     } else if (!room) {
       return;
@@ -75,7 +78,9 @@ wss.on('connection', ws => {
       last = now;
       lastTyping = 0;
       const fx = EFFECTS.includes(m.fx) ? m.fx : '';
-      const msg = { mid: nextMid++, id, name, text, fx, at: now, reactions: {}, reads: [] };
+      const to = room.messages.find(x => x.mid === m.replyTo);
+      const reply = to ? { name: to.name, text: to.fx === 'secret' ? 'ข้อความลับ' : to.text.slice(0, 80) } : null;
+      const msg = { reply, avatar, mid: nextMid++, id, name, text, fx, at: now, reactions: {}, reads: [] };
       room.messages.push(msg);
       if (room.messages.length > 200) room.messages.shift();
       broadcast(room, { type: 'msg', msg });
@@ -85,6 +90,7 @@ wss.on('connection', ws => {
     if (!room) return;
     room.clients.delete(ws);
     broadcast(room, { type: 'stop', id });
+    broadcast(room, { type: 'notice', text: `${name} ออกจากห้อง` });
     online(room);
     if (!room.clients.size && !room.messages.length) rooms.delete(code);
   });
